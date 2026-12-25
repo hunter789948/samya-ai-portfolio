@@ -1,10 +1,12 @@
 
 import express from "express";
 import cors from "cors";
+import { rateLimit } from "express-rate-limit";
 import "dotenv/config";
 import { GoogleGenAI } from "@google/genai";
 
 const app = express();
+app.set("trust proxy", 1);
 
 const PORT = process.env.PORT || 5000;
 const MODEL_NAME = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
@@ -33,6 +35,17 @@ app.use(
 );
 
 app.use(express.json({ limit: "1mb" }));
+
+const chatRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    error:
+      "Too many chat requests. Please try again later.",
+  },
+});
 
 // ==========================================
 // API KEY VALIDATION
@@ -444,7 +457,7 @@ app.get("/", (req, res) => {
 // CHAT API
 // ==========================================
 
-app.post("/api/chat", async (req, res) => {
+app.post("/api/chat", chatRateLimit, async (req, res) => {
   try {
     const {
       message,
